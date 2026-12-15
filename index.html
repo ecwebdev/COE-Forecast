@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SG COE Pulse — Singapore Certificate of Entitlement Tracker</title>
+  <meta name="description" content="Static scroll-based Singapore COE price tracker powered by official data/coe_results.csv, GSAP ScrollTrigger, and Spline 3D with mobile and reduced-motion fallbacks." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <a class="skip-link" href="#section-hero">Skip to main content</a>
+
+  <!-- Top Navigation -->
+  <header class="site-nav" id="site-nav">
+    <div class="nav-inner">
+      <a href="#section-hero" class="brand" aria-label="SG COE Pulse Home">
+        <span class="brand-mark" aria-hidden="true">SG</span>
+        <span class="brand-text">COE PULSE</span>
+        <span class="badge badge-official" id="data-status-badge">OFFICIAL CSV</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Section navigation">
+        <a href="#section-hero" data-nav="section-hero" class="is-active"><span>01</span> Overview</a>
+        <a href="#section-categories" data-nav="section-categories"><span>02</span> Categories</a>
+        <a href="#section-history" data-nav="section-history"><span>03</span> Trajectory</a>
+        <a href="#section-quota" data-nav="section-quota"><span>04</span> Quota</a>
+        <a href="#section-forecast" data-nav="section-forecast"><span>05</span> Forecast</a>
+        <a href="#section-archive" data-nav="section-archive"><span>06</span> Archive</a>
+        <a href="#section-about" data-nav="section-about"><span>07</span> About</a>
+      </nav>
+
+      <div class="nav-controls">
+        <button type="button" class="btn-ghost btn-sm" id="motion-toggle-btn" aria-pressed="false" title="Toggle Reduced Motion Fallback">
+          <span class="status-dot" id="motion-status-dot"></span>
+          <span id="motion-toggle-label">Motion: Auto</span>
+        </button>
+      </div>
+    </div>
+    <div class="scroll-progress-bar" aria-hidden="true">
+      <div class="scroll-progress-fill" id="scroll-progress-fill"></div>
+    </div>
+  </header>
+
+  <!-- Floating Vertical Section Rail (Desktop) -->
+  <aside class="section-rail" aria-label="Scroll progress indicator">
+    <a href="#section-hero" data-rail="section-hero" class="rail-dot is-active" aria-label="Section 1: Overview"><span>01</span></a>
+    <a href="#section-categories" data-rail="section-categories" class="rail-dot" aria-label="Section 2: Categories"><span>02</span></a>
+    <a href="#section-history" data-rail="section-history" class="rail-dot" aria-label="Section 3: Trajectory"><span>03</span></a>
+    <a href="#section-quota" data-rail="section-quota" class="rail-dot" aria-label="Section 4: Quota"><span>04</span></a>
+    <a href="#section-forecast" data-rail="section-forecast" class="rail-dot" aria-label="Section 5: Forecast"><span>05</span></a>
+    <a href="#section-archive" data-rail="section-archive" class="rail-dot" aria-label="Section 6: Archive"><span>06</span></a>
+    <a href="#section-about" data-rail="section-about" class="rail-dot" aria-label="Section 7: About and limits"><span>07</span></a>
+  </aside>
+
+  <!-- Data Source Notice Banner (shown if CSV fetch fails or file://) -->
+  <div class="protocol-notice" id="protocol-notice" hidden role="status"></div>
+
+  <main id="main-content">
+    <!-- =====================================================================
+         SECTION 1: HERO, SPLINE 3D SCENE & LATEST BIDDING SNAPSHOT
+         ===================================================================== -->
+    <section id="section-hero" class="section section-hero" data-section="1">
+      <div class="hero-backdrop" aria-hidden="true">
+        <div class="hero-grid-bg"></div>
+        <div class="hero-glow"></div>
+      </div>
+
+      <div class="container hero-layout">
+        <div class="hero-copy">
+          <div class="eyebrow-row reveal-hero">
+            <span class="eyebrow-pill" id="hero-exercise-pill">Loading coe_results.csv...</span>
+            <span class="eyebrow-pill eyebrow-muted" id="runtime-mode-pill">Detecting mode...</span>
+          </div>
+
+          <h1 class="hero-title reveal-hero">
+            The Price of the Road in <span class="text-accent">Singapore.</span>
+          </h1>
+
+          <p class="hero-lead reveal-hero">
+            A seven-part scroll telemetry briefing on official Singapore Certificate of Entitlement (COE)
+            results across Categories A–E, loaded directly from <code>data/coe_results.csv</code>.
+          </p>
+
+          <div class="hero-actions reveal-hero">
+            <a href="#section-categories" class="btn-primary">
+              Explore Categories
+              <span aria-hidden="true">↓</span>
+            </a>
+            <button type="button" class="btn-secondary" id="toggle-spline-config-btn" aria-expanded="false" aria-controls="spline-config-drawer">
+              Configure Spline Scene
+            </button>
+          </div>
+
+          <!-- Inline Spline URL Configurator -->
+          <div class="spline-config-drawer" id="spline-config-drawer" hidden>
+            <label for="spline-url-input" class="drawer-label">
+              Paste your published Spline <code>.splinecode</code> scene URL to preview live on desktop:
+            </label>
+            <div class="drawer-row">
+              <input
+                type="url"
+                id="spline-url-input"
+                placeholder="https://prod.spline.design/.../scene.splinecode"
+                autocomplete="off"
+              />
+              <button type="button" class="btn-primary btn-sm" id="apply-spline-url-btn">Load Scene</button>
+              <button type="button" class="btn-ghost btn-sm" id="clear-spline-url-btn">Reset</button>
+            </div>
+            <p class="drawer-hint">
+              Or set <code>SPLINE_SCENE_URL</code> permanently in <code>js/config.js</code>. Automatically falls back on mobile (&lt;768px) and reduced motion.
+            </p>
+          </div>
+
+          <!-- Hero 5-Category Live CSV Ticker -->
+          <div class="hero-ticker-wrap reveal-hero">
+            <div class="ticker-header">
+              <span>LATEST CLEARING PREMIUMS (SGD) · BID/QUOTA</span>
+              <span class="mono" id="hero-exercise-date">—</span>
+            </div>
+            <div class="hero-ticker-grid" id="hero-ticker-grid" aria-live="polite">
+              <!-- Populated from data/coe_results.csv -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Spline 3D Viewport + Mobile / Reduced-Motion Fallback -->
+        <div class="hero-visual reveal-hero">
+          <div class="spline-card" id="spline-stage" data-mode="fallback">
+            <div class="spline-card-header">
+              <span class="spline-status-badge" id="spline-status-badge">
+                <span class="status-dot"></span>
+                <span id="spline-status-text">Initializing Viewport</span>
+              </span>
+              <span class="mono text-xs muted" id="spline-mode-tag">STATIC FALLBACK</span>
+            </div>
+
+            <div class="spline-viewport">
+              <!-- Live Spline Viewer mounts here on desktop + motion enabled + valid URL -->
+              <div class="spline-mount" id="spline-mount" aria-hidden="true"></div>
+
+              <!-- Static / Mobile / Reduced-Motion / Sample Visual Fallback -->
+              <div class="spline-fallback" id="spline-fallback">
+                <svg class="fallback-scene-svg" viewBox="0 0 420 340" role="img" aria-label="Singapore COE 3D sample visual fallback">
+                  <defs>
+                    <linearGradient id="coeCardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#1E293B" stop-opacity="0.95" />
+                      <stop offset="100%" stop-color="#0F172A" stop-opacity="0.95" />
+                    </linearGradient>
+                    <linearGradient id="coeAccentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#38BDF8" />
+                      <stop offset="100%" stop-color="#10B981" />
+                    </linearGradient>
+                  </defs>
+                  <g stroke="rgba(148,163,184,0.14)" stroke-width="1">
+                    <path d="M40 250 L210 165 L380 250 L210 325 Z" fill="rgba(15,23,42,0.5)" />
+                    <path d="M82 229 L252 304 M125 208 L295 283 M168 186 L338 261" />
+                    <path d="M82 271 L252 186 M125 290 L295 205 M168 308 L338 223" />
+                  </g>
+                  <g transform="translate(85, 58)">
+                    <rect x="0" y="0" width="250" height="150" rx="16" fill="url(#coeCardGrad)" stroke="rgba(56,189,248,0.45)" stroke-width="1.5" />
+                    <rect x="18" y="18" width="64" height="20" rx="10" fill="rgba(16,185,129,0.16)" stroke="rgba(16,185,129,0.5)" />
+                    <text x="50" y="32" text-anchor="middle" fill="#34D399" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">LTA COE</text>
+                    <text x="232" y="32" text-anchor="end" fill="#94A3B8" font-family="JetBrains Mono, monospace" font-size="10">SAMPLE SCENE</text>
+                    <path d="M36 96 L56 72 L134 72 L162 94 L198 98 C206 99 212 105 212 113 L212 120 L28 120 L28 108 C28 101 31 97 36 96 Z" fill="rgba(56,189,248,0.15)" stroke="url(#coeAccentGrad)" stroke-width="2" />
+                    <circle cx="68" cy="120" r="13" fill="#0B0F14" stroke="#38BDF8" stroke-width="2.5" />
+                    <circle cx="176" cy="120" r="13" fill="#0B0F14" stroke="#10B981" stroke-width="2.5" />
+                    <line x1="18" y1="138" x2="232" y2="138" stroke="rgba(148,163,184,0.2)" />
+                  </g>
+                </svg>
+
+                <div class="fallback-telemetry">
+                  <div class="fallback-telemetry-row">
+                    <span>CAT A</span>
+                    <strong class="mono" id="fallback-cat-a">—</strong>
+                  </div>
+                  <div class="fallback-telemetry-row">
+                    <span>CAT B</span>
+                    <strong class="mono" id="fallback-cat-b">—</strong>
+                  </div>
+                  <div class="fallback-telemetry-row">
+                    <span>CAT E</span>
+                    <strong class="mono" id="fallback-cat-e">—</strong>
+                  </div>
+                </div>
+
+                <p class="fallback-caption" id="spline-fallback-caption">
+                  Sample data / visual for the 3D slot. Set <code>SPLINE_SCENE_URL</code> in <code>js/config.js</code> or use "Configure Spline Scene".
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-scroll-cue" aria-hidden="true">
+        <span>Scroll to inspect Section 02</span>
+        <div class="cue-line"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2: CATEGORY BREAKDOWN & BID-TO-QUOTA PRESSURE
+         ===================================================================== -->
+    <section id="section-categories" class="section" data-section="2">
+      <div class="container">
+        <div class="section-header reveal-up">
+          <span class="section-index mono">02 // CATEGORY BREAKDOWN</span>
+          <h2>Five Categories, One Clearing Price</h2>
+          <p>
+            Select a vehicle category to inspect clearing premium, round-over-round change,
+            quota, bids received, successful bids, and bid-to-quota ratio from <code>coe_results.csv</code>.
+          </p>
+        </div>
+
+        <div class="category-tabs" id="category-tabs" role="tablist" aria-label="COE Categories">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="category-stage">
+          <div class="category-spotlight card reveal-up" id="category-spotlight" aria-live="polite">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="category-bars card reveal-up" id="category-bars">
+            <!-- Horizontal bid-to-quota bars across all 5 categories -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3: HISTORICAL PRICE TRAJECTORY (OFFICIAL CSV)
+         ===================================================================== -->
+    <section id="section-history" class="section" data-section="3">
+      <div class="container">
+        <div class="section-header reveal-up">
+          <span class="section-index mono">03 // HISTORICAL TRAJECTORY</span>
+          <h2>Official Bidding History (2010–2026)</h2>
+          <p>
+            Interactive SVG trajectory parsed directly from <code>data/coe_results.csv</code>.
+            Toggle categories or zoom time windows to compare clearing premiums across rounds.
+          </p>
+        </div>
+
+        <div class="chart-panel card reveal-up">
+          <div class="chart-toolbar">
+            <div class="chart-toolbar-left">
+              <div class="chart-toggles" id="chart-category-toggles"></div>
+              <div class="chart-range-toggles" id="chart-range-toggles"></div>
+            </div>
+            <div class="chart-readout mono" id="chart-hover-readout">
+              Hover or tap the chart to inspect round
+            </div>
+          </div>
+
+          <div class="chart-canvas-wrap">
+            <svg id="history-chart-svg" viewBox="0 0 920 380" role="img" aria-label="Historical COE price line chart"></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 4: QUOTA SUPPLY VS DEMAND PRESSURE (COMPUTED FROM CSV)
+         ===================================================================== -->
+    <section id="section-quota" class="section section-quota" data-section="4">
+      <div class="container quota-layout">
+        <div class="quota-sticky" id="quota-sticky">
+          <span class="section-index mono">04 // QUOTA SUPPLY &amp; DEMAND</span>
+          <h2>Quota Period Supply vs. Bidding Demand</h2>
+          <p>
+            Aggregated directly by quota period (Nov\u2013Jan, Feb\u2013Apr, May\u2013Jul, Aug\u2013Oct) from <code>data/coe_results.csv</code>,
+            comparing average quota per round against average bids received and bid-to-quota pressure.
+          </p>
+          <div class="quota-highlight-box" id="quota-highlight-box">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <div class="quota-cards" id="quota-cards">
+          <!-- Quarterly cards computed from data/coe_results.csv -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 5: NEXT-ROUND FORECAST (CAT A-E) & BACKTEST TRACK RECORD
+         ===================================================================== -->
+    <section id="section-forecast" class="section" data-section="5">
+      <div class="container">
+        <div class="section-header reveal-up">
+          <span class="section-index mono">05 // FORECAST &amp; BACKTEST</span>
+          <h2>Next-Round Forecast &amp; Causal Track Record</h2>
+          <p>
+            Compares the original <strong>Damped Trend</strong> against a <strong>Bid-to-Quota Pressure</strong> model
+            calibrated solely on pre-2024 rounds, evaluated out-of-sample from 2024 onwards against
+            <code>"Same as last round"</code>.
+          </p>
+        </div>
+
+        <div class="forecast-header-bar reveal-up">
+          <span class="badge badge-official" id="forecast-target-badge">NEXT ROUND FORECAST</span>
+          <span class="mono text-xs muted" id="forecast-method-badge">Point estimate + ~80% empirical range from prior errors</span>
+        </div>
+
+        <div class="forecast-grid reveal-up" id="forecast-grid" aria-live="polite">
+          <!-- Populated for Categories A to E by forecast.js -->
+        </div>
+
+        <!-- Backtest Track Record -->
+        <div class="card backtest-panel reveal-up" id="backtest-panel">
+          <div class="backtest-toolbar">
+            <div>
+              <span class="badge badge-backtest">BACKTEST (CAUSAL · PRIOR ROUNDS ONLY)</span>
+              <h3 style="margin:0.5rem 0 0.2rem">Side-by-Side Track Record &amp; Range Check</h3>
+              <p class="muted text-sm" style="margin:0">
+                Pre-2024 rounds select Bid-to-Quota parameters; 2024+ rounds evaluate both models vs. "Same as last round" and check whether ~80% of actuals land inside the likely range.
+              </p>
+            </div>
+            <div class="backtest-controls">
+              <label class="sr-only" for="backtest-window-select">Backtest window</label>
+              <select id="backtest-window-select" aria-label="Backtest evaluation window">
+                <option value="POST2024" selected>2024 onwards (out-of-sample)</option>
+                <option value="ALL">All out-of-sample rounds</option>
+                <option value="24">Recent 24 rounds</option>
+              </select>
+              <label class="sr-only" for="backtest-cat-select">Inspect category rounds</label>
+              <select id="backtest-cat-select" aria-label="Inspect category rounds">
+                <option value="A">Inspect Cat A rounds</option>
+                <option value="B">Inspect Cat B rounds</option>
+                <option value="C">Inspect Cat C rounds</option>
+                <option value="D">Inspect Cat D rounds</option>
+                <option value="E">Inspect Cat E rounds</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="backtest-verdict" id="backtest-verdict-banner" role="status"></div>
+
+          <div class="backtest-summary-grid" id="backtest-summary-grid">
+            <!-- Populated dynamically for Categories A to E -->
+          </div>
+
+          <div class="table-scroll" style="margin-top:1.1rem">
+            <table class="archive-table">
+              <thead>
+                <tr>
+                  <th>Backtested Round</th>
+                  <th class="num">Actual</th>
+                  <th class="num">Bid-to-Quota</th>
+                  <th class="num">Orig Damped</th>
+                  <th class="num">Same as Last</th>
+                  <th class="num">Likely Range</th>
+                  <th class="num">Range Check</th>
+                </tr>
+              </thead>
+              <tbody id="backtest-detail-body">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 6: OFFICIAL BIDDING ARCHIVE
+         ===================================================================== -->
+    <section id="section-archive" class="section" data-section="6">
+      <div class="container">
+        <div class="section-header reveal-up">
+          <span class="section-index mono">06 // OFFICIAL ARCHIVE</span>
+          <h2>Full COE Bidding Results Table</h2>
+          <p>
+            Every round loaded client-side from <code>data/coe_results.csv</code>. Filter by
+            month or bidding round, or download the source CSV directly.
+          </p>
+        </div>
+
+        <div class="card archive-panel reveal-up">
+          <div class="archive-toolbar">
+            <div class="archive-filters">
+              <label class="sr-only" for="archive-search">Filter by month</label>
+              <input type="search" id="archive-search" placeholder="Filter by month (e.g. 2026-12 or 2020)..." />
+              <select id="archive-round-filter" aria-label="Filter bidding number">
+                <option value="ALL">All Biddings (1 &amp; 2)</option>
+                <option value="1">Bidding 1 Only</option>
+                <option value="2">Bidding 2 Only</option>
+              </select>
+              <select id="archive-limit-filter" aria-label="Row limit">
+                <option value="50">Latest 50 rounds</option>
+                <option value="150">Latest 150 rounds</option>
+                <option value="ALL">All rounds</option>
+              </select>
+            </div>
+            <div class="archive-links">
+              <span class="mono text-xs muted" id="archive-count" style="align-self:center"></span>
+              <a href="./data/coe_results.csv" download class="btn-ghost btn-sm">coe_results.csv ↓</a>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="archive-table">
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th>Bidding</th>
+                  <th class="num">Cat A</th>
+                  <th class="num">Cat B</th>
+                  <th class="num">Cat C</th>
+                  <th class="num">Cat D</th>
+                  <th class="num">Cat E</th>
+                  <th class="num">Total Quota</th>
+                  <th class="num">Total Bids</th>
+                  <th class="num">Bid/Quota</th>
+                </tr>
+              </thead>
+              <tbody id="archive-table-body">
+                <!-- Populated from data/coe_results.csv -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 7: ABOUT AND LIMITS
+         ===================================================================== -->
+    <section id="section-about" class="section" data-section="7">
+      <div class="container">
+        <div class="section-header reveal-up">
+          <span class="section-index mono">07 // ABOUT &amp; LIMITS</span>
+          <h2>Data Source, Methodology &amp; Forecast Limits</h2>
+          <p>
+            How figures are sourced, how the forecast and range check are tested, and where simple statistical models break down.
+          </p>
+        </div>
+
+        <div class="about-grid">
+          <article class="card reveal-up">
+            <span class="mono text-xs" style="color:var(--accent)">DATA SOURCE</span>
+            <h3 style="margin:0.35rem 0 0.5rem">Official LTA Results via data.gov.sg</h3>
+            <p class="muted text-sm" style="margin:0">
+              All historical prices, quotas, and bid counts are loaded directly from <code>data/coe_results.csv</code>,
+              fetched from the Land Transport Authority (LTA) COE bidding results dataset on <strong>data.gov.sg</strong>
+              via <code>update-data.ps1</code>. Metrics not present in that dataset (such as PQP or exact tender dates) are omitted.
+            </p>
+          </article>
+
+          <article class="card reveal-up">
+            <span class="mono text-xs" style="color:var(--accent-emerald)">FORECAST METHOD</span>
+            <h3 style="margin:0.35rem 0 0.5rem">Damped Trend vs. Bid-to-Quota Pressure</h3>
+            <p class="muted text-sm" style="margin:0">
+              Two simple one-step rules are tested: (1) the original <strong>Damped Trend</strong>
+              (<code>last + 20% × latest change</code>) and (2) a <strong>Bid-to-Quota Pressure</strong> adjustment
+              using <code>bids_received / quota</code> relative to its trailing mean. To avoid look-ahead bias, the
+              bid-to-quota settings and the choice between the two models are made strictly on rounds before 2024, then evaluated on 2024 onwards.
+            </p>
+          </article>
+
+          <article class="card reveal-up">
+            <span class="mono text-xs" style="color:#7dd3fc">BACKTEST &amp; RANGE CHECK</span>
+            <h3 style="margin:0.35rem 0 0.5rem">Causal Walk-Forward Evaluation</h3>
+            <p class="muted text-sm" style="margin:0">
+              Every historical round is forecast using only earlier rounds, then compared by Mean Absolute Error (MAE)
+              against a naive <strong>"Same as last round"</strong> baseline. Likely ranges are sized from the 80th percentile
+              of the prior 24 rounds' absolute errors, and the range check flags any category whose actual hit rate drifts far from 80%.
+            </p>
+          </article>
+
+          <article class="card reveal-up">
+            <span class="mono text-xs" style="color:var(--accent-amber)">WHAT IT CAN'T CAPTURE</span>
+            <h3 style="margin:0.35rem 0 0.5rem">Structural Breaks &amp; External Shocks</h3>
+            <p class="muted text-sm" style="margin:0">
+              Past price and bid-ratio patterns cannot anticipate sudden <strong>policy changes</strong> (MAS loan curbs,
+              PARF/ARF rebates, EV incentives, or category redefinitions), <strong>abrupt LTA quota reallocations</strong>
+              or pull-forwards, or <strong>economic shocks</strong> (recessions, pandemic bidding suspensions, or interest-rate spikes). Bidding was suspended from April to June 2020, and the models treat the rounds either side of that gap as consecutive.
+            </p>
+          </article>
+        </div>
+
+        <div class="disclaimer-banner reveal-up" role="note">
+          <strong>Not Financial Advice:</strong> This site is for informational and educational exploration only.
+          Forecasts and backtests do not guarantee future auction clearing prices and do not constitute financial,
+          investment, or vehicle-purchasing advice.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>SG COE PULSE</strong> — Singapore COE Price Tracker
+        <p class="muted text-sm">
+          COE figures loaded from official <code>data/coe_results.csv</code> (updated via <code>update-data.ps1</code>). Any unconfigured 3D fallback scene is labeled as sample data.
+        </p>
+      </div>
+      <div class="footer-meta mono text-xs muted">
+        GSAP ScrollTrigger · Spline Fallback · Responsive &amp; Reduced-Motion Safe
+      </div>
+    </div>
+  </footer>
+
+  <!-- GSAP + ScrollTrigger (CDN) with graceful fallback if offline -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+
+  <!-- App Modules -->
+  <script src="./js/config.js" defer></script>
+  <script src="./js/csvLoader.js" defer></script>
+  <script src="./js/splineEmbed.js" defer></script>
+  <script src="./js/charts.js" defer></script>
+  <script src="./js/forecast.js" defer></script>
+  <script src="./js/scrollMotion.js" defer></script>
+  <script src="./js/main.js" defer></script>
+</body>
+</html>
