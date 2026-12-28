@@ -1,0 +1,33 @@
+name: Update COE data
+
+on:
+  schedule:
+    # Every day at 08:15 UTC (16:15 Singapore time). New results appear about every two weeks.
+    - cron: "15 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Download the latest COE results
+        shell: pwsh
+        run: ./update-data.ps1
+
+      - name: Commit the file if it changed
+        run: |
+          if [ -n "$(git status --porcelain data/coe_results.csv)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/coe_results.csv
+            git commit -m "Update COE results"
+            git push
+          else
+            echo "No new data."
+          fi
